@@ -17,6 +17,7 @@ Fitur yang tersedia:
 - Peta dasar **OpenStreetMap** untuk jalan dan tempat, serta **Esri World Imagery** untuk citra satelit, dengan atribusi penyedia pada peta.
 - Zoom, geser, skala, layar penuh, dan tombol kembali ke cakupan seluruh titik.
 - Nama kota dan label nama halte yang muncul mulai tingkat zoom 14. Label dapat dimatikan melalui kontrol layer.
+- Label halte menyertakan kode rute dari Excel; ringkasan nama, rute, dan jenis juga muncul saat kursor diarahkan ke titik. Klik titik untuk detail lengkap. Kode rute bukan garis lintasan bus.
 - Pencarian nama halte dengan pembesaran ke lokasi hasil.
 - Detail titik saat diklik: nama, rute pada dataset, jenis, lokasi sumber, kota hasil spatial join, koordinat, status In/Out/Transit, cluster 4/6, dan status kandidat minimarket.
 - Pilihan tampilan titik menurut jenis, empat cluster, enam cluster, atau 16 target minimarket. Mode titik berganti secara eksklusif agar titik duplikat tidak bertumpuk.
@@ -35,7 +36,18 @@ Untuk membuat ulang HTML dari akar repositori:
 .\.venv\Scripts\python.exe "scripts/buat_peta_interaktif.py"
 ```
 
-Bagian **Peta interaktif** di akhir notebook juga dapat dijalankan untuk membuat dan menampilkan versi ini. Peta statis tetap tersedia untuk laporan dan ekspor cetak.
+Peta interaktif kini tampil **langsung pada bagian soal 2a, 2b, 3a, 3b, 5b, dan 5e**, dengan layer awal sesuai topiknya. Peta gabungan tetap tersedia di bagian akhir notebook. Peta statis juga disertakan dengan output SVG vektor agar tajam saat diperbesar, serta PNG untuk laporan dan ekspor cetak.
+
+| Bagian | Layer awal | HTML mandiri |
+|---|---|---|
+| 2a | Choropleth penduduk 2023 dan nama kota | [Penduduk](visualisasi/02a_penduduk_interaktif.html) |
+| 2b | 99 titik menurut jenis | [Halte dan bus stop](visualisasi/02b_halte_interaktif.html) |
+| 3a | 16 target minimarket | [Target](visualisasi/03a_target_interaktif.html) |
+| 3b | Target dan buffer radius 500 m | [Zona buffer](visualisasi/03b_buffer_interaktif.html) |
+| 5b | Empat cluster | [Cluster 4](visualisasi/05b_cluster4_interaktif.html) |
+| 5e | Enam cluster | [Cluster 6](visualisasi/05e_cluster6_interaktif.html) |
+
+Jalankan notebook melalui Jupyter atau VS Code dengan kernel `.venv`. Jika iframe tidak ditampilkan, pastikan notebook hasil eksekusi dipercaya (*trusted*), atau buka HTML mandiri di browser. Penampil GitHub dapat membatasi JavaScript/iframe sehingga gunakan gambar statisnya untuk pratinjau GitHub.
 
 ## Ringkasan hasil
 

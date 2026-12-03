@@ -13,7 +13,9 @@ from sklearn.cluster import AgglomerativeClustering
 from sklearn.metrics.pairwise import haversine_distances
 
 
-def buat_peta():
+def buat_peta(mode="jenis", nama_output="peta_interaktif.html"):
+    if mode not in {"jenis", "penduduk", "target", "buffer", "cluster4", "cluster6"}:
+        raise ValueError("Mode peta tidak dikenal")
     root = Path(__file__).resolve().parents[1]
     data = pd.read_excel(root / "data/Data Lokasi Halte.xlsx")
     titik = gpd.GeoDataFrame(data, geometry=gpd.points_from_xy(data.Long, data.Lat), crs=4326)
@@ -37,11 +39,15 @@ def buat_peta():
     m = folium.Map(location=[-6.22, 106.83], tiles=None, zoom_start=11,
                    control_scale=True, prefer_canvas=False, zoom_control=False)
     folium.TileLayer("OpenStreetMap", name="Standar · jalan & tempat", max_zoom=19).add_to(m)
-    folium.TileLayer("Esri.WorldImagery", name="Satelit · citra Esri", max_zoom=19).add_to(m)
+    folium.TileLayer("Esri.WorldImagery", name="Satelit · citra Esri", max_zoom=19, show=False).add_to(m)
     # Batas berupa garis agar informasi jalan tetap terlihat
+    from branca.colormap import linear
+    skala_penduduk = linear.YlOrRd_09.scale(kota["Jumlah Penduduk"].min(), kota["Jumlah Penduduk"].max())
     wilayah = folium.FeatureGroup(name="Batas kota & penduduk 2023", show=True)
     folium.GeoJson(json.loads(kota[["kabkot", "Jumlah Penduduk", "geometry"]].to_json()),
-        style_function=lambda f: {"color": "#475569", "weight": 2, "fillOpacity": 0},
+        style_function=lambda f: {"color": "#475569", "weight": 2,
+            "fillColor": skala_penduduk(f["properties"]["Jumlah Penduduk"]),
+            "fillOpacity": .65 if mode == "penduduk" else 0},
         highlight_function=lambda f: {"weight": 4, "color": "#0072b2", "fillOpacity": .08},
         tooltip=folium.GeoJsonTooltip(fields=["kabkot", "Jumlah Penduduk"],
             aliases=["Kota", "Penduduk 2023 (jiwa)"], localize=True, sticky=False)).add_to(wilayah)
@@ -49,16 +55,20 @@ def buat_peta():
     nama_kota = folium.FeatureGroup(name="Nama wilayah", show=True)
     for _, r in kota.iterrows():
         p = r.geometry.representative_point()
+        isi = html.escape(r.kabkot)
+        if mode == "penduduk":
+            isi += "<br>" + f"{r['Jumlah Penduduk']:,} jiwa".replace(",", ".")
         folium.Marker([p.y, p.x], icon=folium.DivIcon(class_name="city-label",
-            html=f'<span>{html.escape(r.kabkot)}</span>', icon_size=(150, 22), icon_anchor=(75, 11))).add_to(nama_kota)
+            html=f'<span>{isi}</span>', icon_size=(150, 40), icon_anchor=(75, 11))).add_to(nama_kota)
     nama_kota.add_to(m)
 
     # Satu lapisan titik aktif pada satu waktu
-    jenis = folium.FeatureGroup(name="Jenis: Halte / Bus Stop", show=True)
-    cluster4 = folium.FeatureGroup(name="Zonasi: 4 cluster", show=False)
-    cluster6 = folium.FeatureGroup(name="Zonasi: 6 cluster", show=False)
-    target_layer = folium.FeatureGroup(name="Target minimarket · 16 halte", show=False)
-    label_layer = folium.FeatureGroup(name="Nama halte · terlihat mulai zoom 14", show=True)
+    jenis = folium.FeatureGroup(name="Jenis: Halte / Bus Stop", show=mode == "jenis")
+    cluster4 = folium.FeatureGroup(name="Zonasi: 4 cluster", show=mode == "cluster4")
+    cluster6 = folium.FeatureGroup(name="Zonasi: 6 cluster", show=mode == "cluster6")
+    target_layer = folium.FeatureGroup(name="Target minimarket · 16 halte", show=mode in {"target", "buffer"})
+    label_layer = folium.FeatureGroup(name="Nama halte & rute · mulai zoom 14", show=mode != "penduduk")
+    daftar_label = []
     palet4 = {0: "#d55e00", 1: "#0072b2", 2: "#009e73", 3: "#cc79a7"}
     palet6 = {0: "#0072b2", 1: "#e69f00", 2: "#009e73", 3: "#cc79a7", 4: "#d55e00", 5: "#6f4e7c"}
 
@@ -76,21 +86,24 @@ def buat_peta():
 
     for _, r in titik.iterrows():
         loc = [r.Lat, r.Long]
+        tip = f'<strong>{html.escape(r["Nama Halte"])}</strong><br>Rute: {html.escape(str(r.Rute))}<br>{html.escape(r.Tipe)}'
         for layer, warna in [(jenis, "#0072b2" if r.Tipe == "Halte" else "#d55e00"),
                               (cluster4, palet4[r["Cluster 4"]]), (cluster6, palet6[r["Cluster 6"]])]:
             folium.CircleMarker(loc, radius=6, color="white", weight=1.3, fill=True,
-                                fill_color=warna, fill_opacity=.95, tooltip=html.escape(r["Nama Halte"]),
+                                fill_color=warna, fill_opacity=.95, tooltip=tip,
                                 popup=popup(r)).add_to(layer)
         if r.name in target.index:
             folium.CircleMarker(loc, radius=8, color="white", weight=2, fill=True,
-                                fill_color="#0072b2", fill_opacity=1, tooltip=html.escape(r["Nama Halte"]), popup=popup(r)).add_to(target_layer)
-        folium.Marker(loc, icon=folium.DivIcon(class_name="stop-label",
-            html=f'<span>{html.escape(r["Nama Halte"])}</span>', icon_size=(220, 24), icon_anchor=(-9, 12)),
-            interactive=False).add_to(label_layer)
+                                fill_color="#0072b2", fill_opacity=1, tooltip=tip, popup=popup(r)).add_to(target_layer)
+        teks_label = f'<span>{html.escape(r["Nama Halte"])}<small>Rute: {html.escape(str(r.Rute))}</small></span>'
+        marker_label = folium.Marker(loc, icon=folium.DivIcon(class_name="stop-label",
+            html=teks_label, icon_size=(220, 36), icon_anchor=(-9, 12)), interactive=False)
+        marker_label.add_to(label_layer)
+        daftar_label.append((marker_label.get_name(), r.name in target.index))
     for layer in [jenis, cluster4, cluster6, target_layer, label_layer]:
         layer.add_to(m)
 
-    zona = folium.FeatureGroup(name="Buffer target · radius 500 meter", show=False)
+    zona = folium.FeatureGroup(name="Buffer target · radius 500 meter", show=mode == "buffer")
     folium.GeoJson(json.loads(buffer[["Nama Halte", "geometry"]].to_json()),
         style_function=lambda f: {"color": "#0072b2", "weight": 1.3, "fillColor": "#56b4e9", "fillOpacity": .25},
         tooltip=folium.GeoJsonTooltip(fields=["Nama Halte"], aliases=["Buffer 500 m dari"])).add_to(zona)
@@ -105,7 +118,7 @@ def buat_peta():
     recherche.add_to(m)
     Fullscreen(position="topleft", title="Layar penuh", title_cancel="Tutup layar penuh").add_to(m)
     folium.LayerControl(position="topright", collapsed=False).add_to(m)
-    bounds = titik.total_bounds
+    bounds = buffer.total_bounds if mode in {"target", "buffer"} else kota.total_bounds if mode == "penduduk" else titik.total_bounds
     m.fit_bounds([[bounds[1]-.015, bounds[0]-.015], [bounds[3]+.015, bounds[2]+.015]])
 
     m.get_root().header.add_child(Element('''
@@ -115,6 +128,7 @@ def buat_peta():
     .leaflet-container{font-family:Segoe UI,Arial,sans-serif;background:#e8eef1}
     .city-label span{font-size:12px;font-weight:700;color:#334155;white-space:nowrap;text-shadow:0 1px 3px white,1px 0 3px white,-1px 0 3px white}
     .stop-label span{font-size:11px;color:#172554;font-weight:600;white-space:nowrap;background:#fffffff0;border-radius:4px;padding:2px 5px;box-shadow:0 1px 4px #0002}
+    .stop-label span{display:inline-block}.stop-label small{display:block;font-size:10px;color:#475569;font-weight:400}
     .stop-label{pointer-events:none!important}
     .names-hidden .stop-label{display:none!important}
     .stop-card h3{font-size:16px;margin:0 0 10px;color:#0f172a}
@@ -142,6 +156,7 @@ def buat_peta():
     const map = MAP;
     const modes = MODES;
     const legends = LEGENDS;
+    const stopLabels = STOPLABELS;
     const info = L.control({position:'bottomleft'});
     info.onAdd = function(){
       const el=L.DomUtil.create('div','map-panel');
@@ -149,25 +164,28 @@ def buat_peta():
       L.DomEvent.disableClickPropagation(el);L.DomEvent.disableScrollPropagation(el);return el;
     };info.addTo(map);
     function legend(layer){document.getElementById('mode-legend').innerHTML=legends[layer]||'';}
-    legend(modes[0].name);
+    legend(INITIAL);
     SEARCH.on('search:locationfound',function(){if(!map.hasLayer(modes[0].layer))map.addLayer(modes[0].layer);});
     map.on('overlayadd', function(e){
       const chosen=modes.find(x=>x.layer===e.layer);
-      if(chosen){modes.forEach(x=>{if(x.layer!==e.layer && map.hasLayer(x.layer))map.removeLayer(x.layer)});legend(chosen.name);}
+      if(chosen){modes.forEach(x=>{if(x.layer!==e.layer && map.hasLayer(x.layer))map.removeLayer(x.layer)});legend(chosen.name);labels();}
     });
     map.on('overlayremove',function(e){if(modes.some(x=>x.layer===e.layer)&&!modes.some(x=>map.hasLayer(x.layer)))legend('');});
-    function labels(){map.getContainer().classList.toggle('names-hidden',map.getZoom()<14);}
+    function labels(){map.getContainer().classList.toggle('names-hidden',map.getZoom()<14);stopLabels.forEach(x=>x.layer.setOpacity(map.hasLayer(modes[3].layer)&&!x.target?0:1));}
     map.on('zoomend',labels);labels();
     const home=L.control({position:'topleft'});
     home.onAdd=function(){const b=L.DomUtil.create('button','home-button');b.textContent='↩ Semua titik';b.title='Kembali ke cakupan seluruh data';L.DomEvent.disableClickPropagation(b);L.DomEvent.on(b,'click',()=>map.fitBounds(BOUNDS));return b;};home.addTo(map);
     L.control.zoom({position:'bottomright'}).addTo(map);
     '''
     modes = "[" + ",".join('{name:'+json.dumps(x.get_name())+',layer:'+x.get_name()+'}' for x in [jenis, cluster4, cluster6, target_layer]) + "]"
-    script = script.replace("MAP", nama_map).replace("SEARCH", recherche.get_name()).replace("MODES", modes).replace("LEGENDS", json.dumps(legends)).replace("BOUNDS", json.dumps([[bounds[1]-.015, bounds[0]-.015], [bounds[3]+.015, bounds[2]+.015]]))
+    initial = {"jenis": jenis, "cluster4": cluster4, "cluster6": cluster6, "target": target_layer, "buffer": target_layer}.get(mode)
+    legends["penduduk"] = '<p><b>Penduduk 2023 (jiwa)</b><br>Warna kuning → merah: jumlah rendah → tinggi.<br>Jumlah penduduk, bukan kepadatan.</p>'
+    label_js = "[" + ",".join('{layer:'+name+',target:'+str(target).lower()+'}' for name, target in daftar_label) + "]"
+    script = script.replace("MAP", nama_map).replace("SEARCH", recherche.get_name()).replace("MODES", modes).replace("LEGENDS", json.dumps(legends)).replace("STOPLABELS", label_js).replace("INITIAL", json.dumps(initial.get_name() if initial else "penduduk")).replace("BOUNDS", json.dumps([[bounds[1]-.015, bounds[0]-.015], [bounds[3]+.015, bounds[2]+.015]]))
     interaksi = MacroElement()
     interaksi._template = Template("{% macro script(this, kwargs) %}" + script + "{% endmacro %}")
     interaksi.add_to(m)
-    output = root / "visualisasi/peta_interaktif.html"
+    output = root / "visualisasi" / nama_output
     m.save(str(output))
     print(f"Peta tersimpan: {output.name} | {len(titik)} titik, {len(target)} target, {len(buffer)} buffer")
     return output
