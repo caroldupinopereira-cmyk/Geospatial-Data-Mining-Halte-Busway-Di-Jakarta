@@ -8,6 +8,35 @@ Proyek ini disusun untuk tugas mata kuliah **Analisis Data Spasial**. Analisis u
 
 [Buka notebook utama](Soal%20Halte%20Busway%20-%20Geospatial%20Data%20Mining.ipynb) · [Lihat hasil visualisasi](visualisasi/)
 
+## Peta interaktif: zoom, pencarian, dan detail halte
+
+Selain enam peta statis, proyek menyediakan [`visualisasi/peta_interaktif.html`](visualisasi/peta_interaktif.html). Unduh berkas HTML tersebut, lalu buka dengan browser; GitHub menampilkan sumber HTML dan tidak menjalankan peta langsung pada halaman berkas. Koneksi internet diperlukan untuk memuat pustaka peta, peta jalan, dan citra satelit.
+
+Fitur yang tersedia:
+
+- Peta dasar **OpenStreetMap** untuk jalan dan tempat, serta **Esri World Imagery** untuk citra satelit, dengan atribusi penyedia pada peta.
+- Zoom, geser, skala, layar penuh, dan tombol kembali ke cakupan seluruh titik.
+- Nama kota dan label nama halte yang muncul mulai tingkat zoom 14. Label dapat dimatikan melalui kontrol layer.
+- Pencarian nama halte dengan pembesaran ke lokasi hasil.
+- Detail titik saat diklik: nama, rute pada dataset, jenis, lokasi sumber, kota hasil spatial join, koordinat, status In/Out/Transit, cluster 4/6, dan status kandidat minimarket.
+- Pilihan tampilan titik menurut jenis, empat cluster, enam cluster, atau 16 target minimarket. Mode titik berganti secara eksklusif agar titik duplikat tidak bertumpuk.
+- Layer batas kota dengan jumlah penduduk **2023** serta layer zona radius 500 meter yang dapat dinyalakan terpisah.
+
+Peta dasar daring dapat berubah dan tidak diklaim sebagai peta tahun 2023. Tahun citra satelit bergantung pada penyedia dan lokasi. Tahun 2023 tetap merujuk khusus pada dataset penduduk proyek.
+
+**Rute transportasi dan lalu lintas:** kode rute pada Excel dapat dilihat di detail halte, tetapi berkas proyek belum memiliki geometri lintasan bus. Peta ini belum menampilkan garis rute resmi, jadwal, atau kondisi lalu lintas langsung. Untuk garis rute diperlukan sumber tambahan seperti GTFS (`routes`, `trips`, `shapes`) atau GeoJSON lintasan resmi. Layer lalu lintas Google Maps memerlukan integrasi Google Maps Platform beserta API key dan konfigurasi billing untuk penggunaan umum; bukan fitur yang otomatis tersedia dari dataset halte. Lihat [dokumentasi layer Google Maps](https://developers.google.com/maps/documentation/javascript/trafficlayer) dan [penggunaan serta billing](https://developers.google.com/maps/documentation/javascript/usage-and-billing).
+
+Peta dibuat dengan [Folium](https://python-visualization.github.io/folium/). Tidak perlu mengunduh seluruh peta Jakarta untuk pemakaian daring; browser mengambil tile sesuai area dan zoom yang sedang dibuka. Pemakaian luring memerlukan penyiapan pustaka dan sumber tile luring secara terpisah sesuai ketentuan penyedia.
+
+Untuk membuat ulang HTML dari akar repositori:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install folium
+.\.venv\Scripts\python.exe "scripts/buat_peta_interaktif.py"
+```
+
+Bagian **Peta interaktif** di akhir notebook juga dapat dijalankan untuk membuat dan menampilkan versi ini. Peta statis tetap tersedia untuk laporan dan ekspor cetak.
+
 ## Ringkasan hasil
 
 | Indikator | Hasil |
@@ -177,6 +206,8 @@ Versi **PNG 300 dpi** sesuai untuk laporan, sedangkan **SVG** dapat diperbesar t
 ├── README.md
 ├── .gitignore
 ├── Soal Halte Busway - Geospatial Data Mining.ipynb
+├── scripts/
+│   └── buat_peta_interaktif.py
 ├── data/
 │   ├── Data Lokasi Halte.xlsx
 │   ├── Jumlah Penduduk Jakarta 2023.csv
@@ -185,6 +216,7 @@ Versi **PNG 300 dpi** sesuai untuk laporan, sedangkan **SVG** dapat diperbesar t
 ├── arsip/
 │   └── Soal Halte Busway - BACKUP.ipynb
 └── visualisasi/
+    ├── peta_interaktif.html
     ├── 02a_penduduk.png / .svg
     ├── 02b_lokasi_halte.png / .svg
     ├── 03a_kandidat_minimarket.png / .svg
@@ -213,7 +245,7 @@ Contoh berikut menggunakan Windows PowerShell dan tidak memerlukan aktivasi ling
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
-.\.venv\Scripts\python.exe -m pip install pandas geopandas numpy matplotlib scikit-learn shapely pyproj geopy openpyxl ipykernel jupyterlab topojson
+.\.venv\Scripts\python.exe -m pip install pandas geopandas numpy matplotlib scikit-learn shapely pyproj geopy openpyxl ipykernel jupyterlab topojson folium
 ```
 
 `openpyxl` diperlukan untuk membaca Excel. Paket `topojson` menjadi jalur alternatif jika pembacaan TopoJSON melalui GeoPandas gagal. Instalasi di atas menggunakan versi yang tersedia saat dijalankan; versi dependensi belum dikunci dalam berkas lock, sehingga lingkungan baru dapat memberikan perbedaan tampilan atau label cluster.
@@ -233,7 +265,7 @@ Jalankan dari akar repositori karena notebook membaca path relatif `data/...`. E
 
 ## Pemeriksaan hasil dan batasan
 
-- Seluruh **16 sel kode** pada notebook utama telah berhasil dijalankan melalui Python `.venv`, dan hasilnya tersimpan di notebook.
+- Seluruh **16 sel kode analisis** dan **satu sel tambahan peta interaktif** telah berhasil dijalankan melalui Python `.venv`, dan hasilnya tersimpan di notebook.
 - Kelima kota pada peta berhasil dipasangkan dengan data penduduk 2023.
 - Seluruh 99 titik berpotongan dengan gabungan poligon Jakarta pada peta yang dipakai.
 - Kota hasil spatial join koordinat dapat berbeda dari kolom `Lokasi` sumber. Interpretasi wilayah cluster memakai posisi titik pada poligon yang disederhanakan; hasil ini bukan verifikasi batas administratif lapangan.
