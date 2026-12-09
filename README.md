@@ -36,7 +36,7 @@ Untuk membuat ulang HTML dari akar repositori:
 .\.venv\Scripts\python.exe "scripts/buat_peta_interaktif.py"
 ```
 
-Peta interaktif kini tampil **langsung pada bagian soal 2a, 2b, 3a, 3b, 5b, dan 5e**, dengan layer awal sesuai topiknya. Peta gabungan tetap tersedia di bagian akhir notebook. Peta statis juga disertakan dengan output SVG vektor agar tajam saat diperbesar, serta PNG untuk laporan dan ekspor cetak.
+Peta interaktif kini tampil **langsung pada bagian soal 2a, 2b, 3a, 3b, 5b, dan 5e**, dengan layer awal sesuai topiknya. Peta gabungan tetap tersedia di bagian akhir notebook. Pratinjau peta statis ditampilkan dengan ukuran ringkas; panel peta interaktif per bagian dapat dibuka saat diperlukan. Tabel panjang dan matriks jarak ditampilkan lengkap dalam panel gulir. Berkas SVG vektor dan PNG 300 dpi tetap tersedia di `visualisasi/` untuk pembesaran dan ekspor cetak.
 
 | Bagian | Layer awal | HTML mandiri |
 |---|---|---|
